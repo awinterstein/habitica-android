@@ -19,7 +19,6 @@ coordinatorlayout = "1.3.0"
 coreSplashscreen = "1.2.0"
 core_ktx = "1.19.1"
 coroutines = "1.11.0"
-crashlytics = "3.0.7"
 credentials = "1.6.0"
 daggerhilt = "2.60.1"
 desuggar = "2.1.5"
@@ -184,11 +183,8 @@ okhttp = ["okhttp", "okhttp-logging"]
 markwon = ["markwon-core", "markwon-ext", "markwon-image", "markwon-linkify", "markwon-recycler"]
 design = ["appcompat", "material", "recyclerview", "preference", "swipeRefreshLayout"]
 google-services = [
-    "firebase-crashlytics",
     "firebase-messaging",
     "firebase-config",
-    "firebase-perf",
-    "google-play-auth",
     "google-play-wearable"
 ]
 test-implementation = [
@@ -225,7 +221,6 @@ android-test-implementation = [
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlytics" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 firebase-perf = { id = "com.google.firebase.firebase-perf", version.ref = "firebase-perf" }
 google-service = { id = "com.google.gms.google-services", version.ref = "google-service" }

@@ -1,7 +1,5 @@
 package com.habitrpg.android.habitica.helpers
 
-import com.google.firebase.perf.FirebasePerformance
-import com.google.firebase.perf.metrics.Trace
 import javax.inject.Inject
 
 interface PerformanceMonitor {
@@ -14,23 +12,11 @@ interface PerformanceTrace {
     fun stop()
 }
 
-class FirebasePerformanceMonitor
+// Performance monitoring is disabled for the self-hosted version.
+class NoOpPerformanceMonitor
     @Inject
     constructor() : PerformanceMonitor {
-        override fun newTrace(name: String): PerformanceTrace =
-            try {
-                FirebaseTrace(FirebasePerformance.getInstance().newTrace(name))
-            } catch (ignored: IllegalStateException) {
-                NoOpTrace
-            }
-
-        private class FirebaseTrace(
-            private val trace: Trace,
-        ) : PerformanceTrace {
-            override fun start() = trace.start()
-
-            override fun stop() = trace.stop()
-        }
+        override fun newTrace(name: String): PerformanceTrace = NoOpTrace
 
         private object NoOpTrace : PerformanceTrace {
             override fun start() = Unit

@@ -1,7 +1,13 @@
 package com.habitrpg.android.habitica.ui.views.login
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.util.Patterns
-import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.animateDpAsState
@@ -24,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ProvideTextStyle
@@ -52,13 +59,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitrpg.android.habitica.R
+import com.habitrpg.android.habitica.helpers.LocalNetworkAccess
 import com.habitrpg.android.habitica.ui.viewmodels.AuthenticationViewModel
 import com.habitrpg.android.habitica.ui.views.LoginFieldState
 import com.habitrpg.common.habitica.api.ServerSettings
 import com.habitrpg.common.habitica.extensions.layoutInflater
-import com.habitrpg.common.habitica.helpers.SequentialClickBox
 import com.habitrpg.common.habitica.helpers.launchCatching
 
 enum class LoginScreenState {
@@ -148,9 +156,67 @@ fun LoginScreen(
         val customServerUrl by authenticationViewModel.customServerUrl.collectAsStateWithLifecycle()
         val serverSettingsRevealed by authenticationViewModel.serverSettingsRevealed.collectAsStateWithLifecycle()
         val hasCustomServer = customServerUrl?.isNotBlank() == true
-        if (hasCustomServer || serverSettingsRevealed) {
+        // A server on the local network can only be reached with the local network permission
+        var localNetworkDenied by remember { mutableStateOf(false) }
+        val localNetworkPermission =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                localNetworkDenied = !granted
+            }
+        LaunchedEffect(customServerUrl) {
+            if (LocalNetworkAccess.isNeeded(context, authenticationViewModel.hostConfig.address)) {
+                localNetworkPermission.launch(LocalNetworkAccess.PERMISSION)
+            } else {
+                localNetworkDenied = false
+            }
+        }
+        // Back from the app settings, where the permission may have been granted
+        LifecycleResumeEffect(Unit) {
+            if (LocalNetworkAccess.isGranted(context)) {
+                localNetworkDenied = false
+            }
+            onPauseOrDispose {}
+        }
+        // Not on the first screen, where the message would be hidden behind its buttons
+        AnimatedVisibility(
+            localNetworkDenied && loginScreenState != LoginScreenState.INITIAL,
+            enter = fadeIn(tween(300, 400)),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
             Text(
-                text = if (hasCustomServer) "⚙️ Custom" else "⚙️ Default",
+                text = stringResource(R.string.local_network_permission_needed),
+                fontSize = 14.sp,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .padding(WindowInsets.systemBars.asPaddingValues())
+                        .padding(16.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .clickable {
+                            val activity = context as? Activity
+                            if (activity != null && !activity.shouldShowRequestPermissionRationale(LocalNetworkAccess.PERMISSION)) {
+                                // Android does not show the prompt anymore after it was refused twice
+                                try {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null),
+                                        ),
+                                    )
+                                } catch (ignored: ActivityNotFoundException) {
+                                }
+                            } else {
+                                localNetworkPermission.launch(LocalNetworkAccess.PERMISSION)
+                            }
+                        }.padding(12.dp),
+            )
+        }
+        if (hasCustomServer || serverSettingsRevealed) {
+            val serverUrl = customServerUrl?.takeIf { it.isNotBlank() } ?: stringResource(com.habitrpg.common.habitica.R.string.base_url)
+            val serverHost = Uri.parse(serverUrl).host ?: serverUrl
+            Text(
+                text = "⚙️ $serverHost",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 color = Color.White,
@@ -193,31 +259,12 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth().padding(WindowInsets.systemBars.asPaddingValues()).padding(horizontal = 20.dp),
             ) {
-                var toast: Toast? by remember { mutableStateOf(null) }
-
-                fun showToast(message: String) {
-                    toast?.cancel()
-                    toast = Toast.makeText(context, message, Toast.LENGTH_SHORT).apply { show() }
-                }
-                val serverSettingsUnlockedText = stringResource(R.string.server_settings_unlocked)
-                SequentialClickBox(
-                    onTrigger = {
-                        showToast(serverSettingsUnlockedText)
-                        authenticationViewModel.onServerSettingsUnlocked()
-                    },
-                    onRemainingClicks = { remainingClicks ->
-                        if (remainingClicks > 0) {
-                            showToast(context.getString(R.string.server_settings_unlock_remaining, remainingClicks))
-                        }
-                    },
-                ) { modifier ->
-                    Image(
-                        painterResource(R.drawable.login_logo),
-                        contentScale = ContentScale.Fit,
-                        contentDescription = null,
-                        modifier = modifier.padding(top = logoPadding).scale(logoScale),
-                    )
-                }
+                Image(
+                    painterResource(R.drawable.login_logo),
+                    contentScale = ContentScale.Fit,
+                    contentDescription = null,
+                    modifier = Modifier.padding(top = logoPadding).scale(logoScale),
+                )
                 AnimatedVisibility(
                     loginScreenState == LoginScreenState.INITIAL,
                     enter = fadeIn(tween(300, 500)) + expandVertically(tween(300, 500)),
@@ -291,9 +338,6 @@ fun LoginScreen(
                             }
                         },
                         showLoading = showLoading,
-                        onGoogleLoginClicked = {
-                            authenticationViewModel.startGoogleAuth(context)
-                        },
                         onForgotPasswordClicked = onForgotPasswordClicked,
                     )
                 }
@@ -307,8 +351,6 @@ fun LoginScreen(
                         loginScreenState = LoginScreenState.LOGIN
                     }, {
                         loginScreenState = LoginScreenState.REGISTER
-                    }, {
-                        authenticationViewModel.startGoogleAuth(context)
                     })
                 }
             }

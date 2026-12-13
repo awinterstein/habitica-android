@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.Strictness;
 import com.google.gson.reflect.TypeToken;
-import com.habitrpg.android.habitica.helpers.FirebasePerformanceMonitor;
+import com.habitrpg.android.habitica.helpers.NoOpPerformanceMonitor;
 import com.habitrpg.android.habitica.helpers.PerformanceMonitor;
 import com.habitrpg.android.habitica.models.Achievement;
 import com.habitrpg.android.habitica.models.ContentResult;
@@ -83,7 +83,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class GSonFactoryCreator {
 
     public static Gson createGson() {
-        return createGson(new FirebasePerformanceMonitor());
+        return createGson(new NoOpPerformanceMonitor());
     }
 
     public static Gson createGson(PerformanceMonitor performanceMonitor) {

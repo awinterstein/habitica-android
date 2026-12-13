@@ -1,6 +1,5 @@
 package com.habitrpg.android.habitica.data.implementation
 
-import com.google.firebase.perf.FirebasePerformance
 import com.habitrpg.android.habitica.HabiticaBaseApplication
 import com.habitrpg.android.habitica.R
 import com.habitrpg.android.habitica.data.ApiClient
@@ -17,8 +16,6 @@ import io.kotest.matchers.string.shouldContain
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
 import io.mockk.verify
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -64,12 +61,7 @@ class ApiClientImplTest :
 
         fun RecordedRequest.bodyText() = body?.utf8() ?: ""
 
-        beforeSpec {
-            mockkStatic(FirebasePerformance::class)
-            every { FirebasePerformance.getInstance() } returns mockk(relaxed = true)
-        }
         afterSpec {
-            unmockkStatic(FirebasePerformance::class)
             cacheDir.deleteRecursively()
         }
 

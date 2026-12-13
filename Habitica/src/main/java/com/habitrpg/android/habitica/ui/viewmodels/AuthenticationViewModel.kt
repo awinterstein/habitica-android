@@ -2,24 +2,10 @@ package com.habitrpg.android.habitica.ui.viewmodels
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.edit
-import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.GetCredentialResponse
-import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.Scopes
-import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.common.api.Scope
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.habitrpg.android.habitica.BuildConfig
 import com.habitrpg.android.habitica.data.ApiClient
 import com.habitrpg.android.habitica.data.UserRepository
@@ -42,7 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
 @HiltViewModel
@@ -73,7 +58,7 @@ class AuthenticationViewModel
         private val _showServerSettingsDialog: MutableStateFlow<ServerSettings?> = MutableStateFlow(null)
         private val _customServerUrl = MutableStateFlow(sharedPrefs.getString("server_url", null))
         val customServerUrl: StateFlow<String?> = _customServerUrl
-        private val _serverSettingsRevealed = MutableStateFlow(false)
+        private val _serverSettingsRevealed = MutableStateFlow(true)
         val serverSettingsRevealed: StateFlow<Boolean> = _serverSettingsRevealed
 
         val showAuthProgress: Flow<Boolean> = _showAuthProgress
@@ -246,137 +231,18 @@ class AuthenticationViewModel
             WidgetRefreshWorker.enqueueOneTime(appContext)
         }
 
-        fun startGoogleAuth(
-            context: Context,
-            allowRegister: Boolean = false,
-        ) {
-            try {
-                val googleIdOption =
-                    GetSignInWithGoogleOption
-                        .Builder(BuildConfig.GOOGLE_AUTH_CLIENT_ID)
-                        .build()
-                val request =
-                    GetCredentialRequest
-                        .Builder()
-                        .addCredentialOption(googleIdOption)
-                        .build()
-
-                viewModelScope.launch {
-                    try {
-                        val result =
-                            CredentialManager.create(context).getCredential(
-                                request = request,
-                                context = context,
-                            )
-                        handleSignIn(context, result, allowRegister)
-                    } catch (e: GetCredentialException) {
-                        Log.e("AuthenticationViewModel", "Get Credential Exception", e)
-                    } catch (e: ApiException) {
-                        authenticationError(AuthenticationErrors.GET_CREDENTIALS_ERROR)
-                        Log.e("AuthenticationViewModel", "API Exception", e)
-                    }
-                }
-            } catch (e: ApiException) {
-                authenticationError(AuthenticationErrors.GET_CREDENTIALS_ERROR)
-                Log.e("AuthenticationViewModel", "API Exception", e)
-            } catch (e: Exception) {
-                authenticationError(AuthenticationErrors.GET_CREDENTIALS_ERROR)
-                Log.e("AuthenticationViewModel", "Unknown Exception", e)
-            }
-        }
-
-        private var googleIdTokenCredential: GoogleIdTokenCredential? = null
-        private var accessToken: String? = null
-
-        private suspend fun handleSignIn(
-            context: Context,
-            result: GetCredentialResponse,
-            allowRegister: Boolean,
-        ) {
-            when (val credential = result.credential) {
-                is CustomCredential -> {
-                    if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                        try {
-                            val googleIdTokenCredential =
-                                GoogleIdTokenCredential
-                                    .createFrom(credential.data)
-                            val authorizationRequest =
-                                AuthorizationRequest
-                                    .Builder()
-                                    .requestOfflineAccess(BuildConfig.GOOGLE_AUTH_CLIENT_ID)
-                                    .setRequestedScopes(
-                                        listOf(
-                                            Scope(Scopes.PROFILE),
-                                            Scope(Scopes.EMAIL),
-                                        ),
-                                    ).build()
-                            val result =
-                                Identity
-                                    .getAuthorizationClient(context)
-                                    .authorize(authorizationRequest)
-                                    .await()
-                            if (result != null && result.accessToken != null) {
-                                this.googleIdTokenCredential = googleIdTokenCredential
-                                this.accessToken = result.accessToken
-                                attemptSocialLogin(allowRegister)
-                            } else {
-                                authenticationError(AuthenticationErrors.MISSING_TOKEN)
-                                Log.e("AuthenticationViewModel", "Received an empty access token response")
-                            }
-                        } catch (e: GoogleIdTokenParsingException) {
-                            authenticationError(AuthenticationErrors.INVALID_CREDENTIALS)
-                            Log.e("AuthenticationViewModel", "Received an invalid google id token response", e)
-                        }
-                    } else {
-                        authenticationError(AuthenticationErrors.INVALID_CREDENTIAL_TYPE)
-                        Log.e("AuthenticationViewModel", "Unexpected type of credential: $credential")
-                    }
-                }
-
-                else -> {
-                    authenticationError(AuthenticationErrors.UNKNOWN_CREDENTIAL_TYPE)
-                    Log.e("AuthenticationViewModel", "Unexpected type of credential: $credential")
-                }
-            }
-        }
-
-        suspend fun attemptSocialLogin(allowRegister: Boolean) {
-            val tokenId = googleIdTokenCredential?.id ?: return
-            val token = accessToken ?: return
-            val response = apiClient.connectSocial("google", tokenId, token, allowRegister)
-            Log.d("AuthenticationViewModel", "Social auth response: $response")
-            if (response?.userExists == false) {
-                isRegistering.value = true
-                _authenticationSuccess.value = true
-            } else {
-                handleAuthResponse(response)
-            }
-        }
-
         suspend fun updateUsername() {
             apiClient.updateUsername(username.value)
         }
 
-        fun startedSocialAuth(): Boolean = googleIdTokenCredential != null && accessToken != null
+        fun startedSocialAuth(): Boolean = false
 
         suspend fun completeRegistration() {
-            if (startedSocialAuth()) {
-                attemptSocialLogin(true)
-                updateUsername()
-            } else {
-                register()
-            }
+            register()
         }
 
         suspend fun prefillUsername() {
-            val email =
-                if (googleIdTokenCredential != null) {
-                    googleIdTokenCredential?.id ?: return
-                } else {
-                    email.value.ifBlank {
-                        ""
-                    }
-                }
+            val email = email.value
             if (email.isNotBlank()) {
                 var suggested = email.substringBefore('@').takeIf { it.isNotBlank() } ?: ""
                 suggested = suggested.replace(Regex("[+\\s]"), "")

@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.viewModels
-import androidx.credentials.ClearCredentialStateRequest
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.lifecycleScope
 import androidx.wear.widget.WearableLinearLayoutManager
 import com.habitrpg.android.habitica.R
@@ -44,14 +42,6 @@ class SettingsActivity : BaseActivity<ActivitySettingsBinding, SettingsViewModel
 
     private fun logout() {
         viewModel.logout()
-        lifecycleScope.launch {
-            try {
-                CredentialManager
-                    .create(this@SettingsActivity)
-                    .clearCredentialState(ClearCredentialStateRequest())
-            } catch (_: Exception) {
-            }
-        }
 
         val intent = Intent(this, LoginActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)

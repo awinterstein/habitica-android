@@ -112,6 +112,7 @@
     <string name="skill_progress_title">Using Skill</string>
     <string name="unlock_lvl_11">Unlock at lvl 11</string>
     <string name="forgot_pw_btn">Forgot Password</string>
+    <string name="local_network_permission_needed">Your server is on the local network. Allow access to nearby devices so the app can reach it. Tap here to allow.</string>
     <string name="tavern_inn_checkOut">Reactivate your Dailies</string>
     <string name="tavern_inn_rest">Pause your Dailies</string>
     <string name="reward_dialog_buy">Buy</string>

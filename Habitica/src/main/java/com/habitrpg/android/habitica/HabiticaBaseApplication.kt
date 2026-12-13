@@ -18,7 +18,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.preference.PreferenceManager
 import com.google.android.gms.wearable.Wearable
-import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.remoteconfig.ConfigUpdate
 import com.google.firebase.remoteconfig.ConfigUpdateListener
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
@@ -134,7 +133,6 @@ abstract class HabiticaBaseApplication :
         setLocale()
         setupLocaleChangeListener()
         setupRemoteConfig()
-        setupNotifications()
         HabiticaIconsHelper.init(this)
         MarkdownParser.setup(this)
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
@@ -305,19 +303,6 @@ abstract class HabiticaBaseApplication :
                 }
             },
         )
-    }
-
-    private fun setupNotifications() {
-        FirebaseInstallations.getInstance().id.addOnCompleteListener { task ->
-            if (!task.isSuccessful) {
-                Log.w("Token", "getInstanceId failed", task.exception)
-                return@addOnCompleteListener
-            }
-            val token = task.result
-            if (BuildConfig.DEBUG) {
-                Log.d("Token", "Firebase Notification Token: $token")
-            }
-        }
     }
 
     var currentActivity: WeakReference<BaseActivity>? = null

@@ -3,10 +3,10 @@ package com.habitrpg.android.habitica.modules
 import android.content.Context
 import com.habitrpg.android.habitica.helpers.AnalyticsManager
 import com.habitrpg.android.habitica.helpers.CrashReporter
-import com.habitrpg.android.habitica.helpers.FirebaseAnalyticsManager
-import com.habitrpg.android.habitica.helpers.FirebaseCrashReporter
-import com.habitrpg.android.habitica.helpers.FirebasePerformanceMonitor
 import com.habitrpg.android.habitica.helpers.FirebaseRemoteConfigSource
+import com.habitrpg.android.habitica.helpers.NoOpAnalyticsManager
+import com.habitrpg.android.habitica.helpers.NoOpCrashReporter
+import com.habitrpg.android.habitica.helpers.NoOpPerformanceMonitor
 import com.habitrpg.android.habitica.helpers.PerformanceMonitor
 import com.habitrpg.android.habitica.helpers.RemoteConfig
 import com.habitrpg.common.habitica.helpers.MainNavigationController
@@ -23,16 +23,16 @@ import dagger.hilt.components.SingletonComponent
 @Module
 abstract class PlatformServicesModule {
     @Binds
-    abstract fun bindAnalyticsManager(manager: FirebaseAnalyticsManager): AnalyticsManager
+    abstract fun bindAnalyticsManager(manager: NoOpAnalyticsManager): AnalyticsManager
 
     @Binds
-    abstract fun bindCrashReporter(reporter: FirebaseCrashReporter): CrashReporter
+    abstract fun bindCrashReporter(reporter: NoOpCrashReporter): CrashReporter
 
     @Binds
     abstract fun bindRemoteConfig(config: FirebaseRemoteConfigSource): RemoteConfig
 
     @Binds
-    abstract fun bindPerformanceMonitor(monitor: FirebasePerformanceMonitor): PerformanceMonitor
+    abstract fun bindPerformanceMonitor(monitor: NoOpPerformanceMonitor): PerformanceMonitor
 
     companion object {
         @Provides

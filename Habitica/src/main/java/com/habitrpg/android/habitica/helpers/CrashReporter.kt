@@ -1,7 +1,5 @@
 package com.habitrpg.android.habitica.helpers
 
-import com.google.firebase.Firebase
-import com.google.firebase.crashlytics.crashlytics
 import javax.inject.Inject
 
 interface CrashReporter {
@@ -13,17 +11,14 @@ interface CrashReporter {
     fun recordException(throwable: Throwable)
 }
 
-class FirebaseCrashReporter
+// Crash reporting is disabled for the self-hosted version.
+class NoOpCrashReporter
     @Inject
     constructor() : CrashReporter {
         override fun setCustomKey(
             key: String,
             value: String,
-        ) {
-            Firebase.crashlytics.setCustomKey(key, value)
-        }
+        ) = Unit
 
-        override fun recordException(throwable: Throwable) {
-            Firebase.crashlytics.recordException(throwable)
-        }
+        override fun recordException(throwable: Throwable) = Unit
     }

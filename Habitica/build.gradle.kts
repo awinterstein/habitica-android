@@ -49,16 +49,6 @@ plugins {
             .pluginId,
     )
     id(
-        libs.plugins.crashlytics
-            .get()
-            .pluginId,
-    )
-    id(
-        libs.plugins.firebase.perf
-            .get()
-            .pluginId,
-    )
-    id(
         libs.plugins.google.service
             .get()
             .pluginId,
@@ -134,7 +124,6 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             // Disable fabric build ID generation for debug builds
-            ext["enableCrashlytics"] = false
             ext["alwaysUpdateBuildId"] = false
             enableUnitTestCoverage = true
             enableAndroidTestCoverage = true
@@ -148,7 +137,6 @@ android {
             enableUnitTestCoverage = false
             enableAndroidTestCoverage = false
             // Disable fabric build ID generation for debug builds
-            ext["enableCrashlytics"] = false
             ext["alwaysUpdateBuildId"] = false
             resValue("string", "content_provider", "com.habitrpg.android.habitica.fileprovider")
             resValue("string", "app_name", "Habitica Debug")
@@ -283,9 +271,6 @@ dependencies {
     // Google Services
     implementation(platform(libs.firebase.bom))
     implementation(libs.bundles.google.services)
-    implementation(libs.credentials)
-    implementation(libs.credentials.playServicesAuth)
-    implementation(libs.googleid)
 
     implementation(libs.flexbox)
 

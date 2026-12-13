@@ -55,7 +55,8 @@ class DeviceCommunicationService : WearableListenerService() {
         messageClient.sendMessage(
             event.sourceNodeId,
             "/auth",
-            "${hostConfig.userID}:${hostConfig.apiKey}".toByteArray(),
+            // The server address is appended so the watch uses the same (self-hosted) instance.
+            "${hostConfig.userID}:${hostConfig.apiKey}:${hostConfig.address}".toByteArray(),
         )
     }
 }

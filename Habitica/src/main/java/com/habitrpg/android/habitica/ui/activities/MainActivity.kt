@@ -73,6 +73,7 @@ import com.habitrpg.android.habitica.extensions.updateStatusBarColor
 import com.habitrpg.android.habitica.helpers.AnalyticsManager
 import com.habitrpg.android.habitica.helpers.AppConfigManager
 import com.habitrpg.android.habitica.helpers.CrashReporter
+import com.habitrpg.android.habitica.helpers.LocalNetworkAccess
 import com.habitrpg.android.habitica.helpers.NotificationOpenHandler
 import com.habitrpg.android.habitica.helpers.PerformanceTrace
 import com.habitrpg.android.habitica.helpers.SoundManager
@@ -253,6 +254,12 @@ open class MainActivity :
             } else {
                 viewModel.updateAllowPushNotifications(false)
             }
+        }
+
+    private var localNetworkAccessRequested = false
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) retrieveUser(true)
         }
 
     private val classSelectionResult =
@@ -664,6 +671,8 @@ open class MainActivity :
             observeNotificationPermission()
         }
 
+        requestLocalNetworkAccessIfNeeded()
+
         if (launchScreen == "/party") {
             viewModel.user.observeOnce(this) {
                 if (viewModel.userViewModel.isUserInParty) {
@@ -714,6 +723,17 @@ open class MainActivity :
             val formIntent = Intent(this, TaskFormActivity::class.java)
             formIntent.putExtra(TaskFormActivity.TASK_TYPE_KEY, openTaskFormType)
             startActivity(formIntent)
+        }
+    }
+
+    // Without it, a self-hosted server on the local network can't be reached on Android 17+
+    private fun requestLocalNetworkAccessIfNeeded() {
+        if (localNetworkAccessRequested) return
+        localNetworkAccessRequested = true
+        lifecycleScope.launchCatching {
+            if (LocalNetworkAccess.isNeeded(this@MainActivity, viewModel.hostConfig.address)) {
+                localNetworkPermissionLauncher.launch(LocalNetworkAccess.PERMISSION)
+            }
         }
     }
 

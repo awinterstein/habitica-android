@@ -189,6 +189,13 @@ class ApiClient
             this.hostConfig.apiKey = apiToken ?: ""
         }
 
+        fun updateServerUrl(newAddress: String?) {
+            if (!newAddress.isNullOrBlank() && newAddress != hostConfig.address) {
+                hostConfig.address = newAddress
+                buildRetrofit()
+            }
+        }
+
         private val adapter: JsonAdapter<ErrorResponse>? =
             Moshi
                 .Builder()

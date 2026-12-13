@@ -46,11 +46,15 @@ class SplashViewModel
                     onLoginCompleted(false)
                 },
             ) {
-                val (userID, apiKey) = String(event.data).split(":")
+                val parts = String(event.data).split(":", limit = 3)
+                val userID = parts.getOrElse(0) { "" }
+                val apiKey = parts.getOrElse(1) { "" }
+                val serverUrl = parts.getOrNull(2)
                 try {
                     if (userID.isBlank() || apiKey.isBlank()) {
                         return@launch
                     }
+                    saveServerUrl(serverUrl)
                     saveTokens(apiKey, userID)
                 } catch (e: Exception) {
                     onLoginCompleted(false)
@@ -59,6 +63,12 @@ class SplashViewModel
                 userRepository.retrieveUser()
                 onLoginCompleted(true)
             }
+        }
+
+        private fun saveServerUrl(serverUrl: String?) {
+            if (serverUrl.isNullOrBlank()) return
+            apiClient.updateServerUrl(serverUrl)
+            sharedPreferences.edit { putString("server_url", serverUrl) }
         }
 
         @Throws(Exception::class)

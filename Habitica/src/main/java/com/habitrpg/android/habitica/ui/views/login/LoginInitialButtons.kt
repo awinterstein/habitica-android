@@ -27,7 +27,6 @@ import com.habitrpg.common.habitica.theme.HabiticaTheme
 fun LoginInitialButtons(
     onLoginClicked: () -> Unit,
     onRegisterClicked: () -> Unit,
-    onGoogleLoginClicked: () -> Unit,
     modifier: Modifier = Modifier.Companion,
 ) {
     Column(
@@ -35,34 +34,6 @@ fun LoginInitialButtons(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Button(
-            {
-                onGoogleLoginClicked()
-            },
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = Color.Companion.White,
-                    contentColor = colorResource(R.color.gray_50),
-                ),
-            shape = HabiticaTheme.shapes.large,
-            contentPadding = PaddingValues(15.dp),
-            modifier = Modifier.Companion.widthIn(max = 480.dp).fillMaxWidth(),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Companion.CenterVertically,
-            ) {
-                Image(
-                    painterResource(R.drawable.googleg_standard_color_18),
-                    contentDescription = null,
-                )
-                Text(
-                    stringResource(R.string.continue_with_google),
-                    fontWeight = FontWeight.Companion.Bold,
-                    fontSize = 18.sp,
-                )
-            }
-        }
         Button(
             {
                 onRegisterClicked()
