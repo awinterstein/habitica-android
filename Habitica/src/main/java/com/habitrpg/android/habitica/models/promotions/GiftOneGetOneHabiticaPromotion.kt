@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.ShapeDrawable
 import android.view.View
+import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import com.habitrpg.android.habitica.R
 import com.habitrpg.android.habitica.databinding.FragmentGemPurchaseBinding
@@ -13,60 +14,65 @@ import com.habitrpg.android.habitica.extensions.DateUtils
 import com.habitrpg.android.habitica.ui.fragments.PromoInfoFragment
 import com.habitrpg.android.habitica.ui.fragments.purchases.SubscriptionFragment
 import com.habitrpg.android.habitica.ui.views.promo.PromoMenuView
-import com.habitrpg.common.habitica.extensions.isUsingNightModeResources
+import com.habitrpg.common.habitica.extensions.dpToPx
 import com.habitrpg.common.habitica.helpers.MainNavigationController
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class GiftOneGetOneHabiticaPromotion(startDate: Date?, endDate: Date?) : HabiticaPromotion() {
-    override val identifier: String
-        get() = "g1g1"
-    override val promoType: PromoType
-        get() = PromoType.SUBSCRIPTION
+class GiftOneGetOneHabiticaPromotion(
+    startDate: Date?,
+    endDate: Date?,
+) : HabiticaPromotion() {
+    override val identifier = "g1g1"
+    override val promoType = PromoType.SUBSCRIPTION
     override val startDate: Date = startDate ?: DateUtils.createDate(2020, 11, 17)
     override val endDate: Date = endDate ?: DateUtils.createDate(2021, 0, 7)
 
-    override fun pillBackgroundDrawable(context: Context): Drawable {
-        return ContextCompat.getDrawable(context, R.drawable.g1g1_promo_pill_bg) ?: ShapeDrawable()
-    }
+    override val customMenuIcon = R.drawable.menu_g1g1
 
-    override fun backgroundColor(context: Context): Int {
-        return ContextCompat.getColor(context, R.color.gray_10)
-    }
+    override fun pillBackgroundDrawable(context: Context): Drawable =
+        ContextCompat.getDrawable(context, R.drawable.g1g1_promo_pill_bg) ?: ShapeDrawable()
 
-    override fun promoBackgroundDrawable(context: Context): Drawable {
-        return ContextCompat.getDrawable(context, R.drawable.g1g1_promo_background)
+    override fun screenBackgroundColor(context: Context): Int = ContextCompat.getColor(context, R.color.gray_1)
+
+    override fun backgroundColor(context: Context): Int = ContextCompat.getColor(context, R.color.gray_10)
+
+    override fun promoBackgroundDrawable(context: Context): Drawable =
+        ContextCompat.getDrawable(context, R.drawable.g1g1_promo_background)
             ?: ShapeDrawable()
-    }
 
-    override fun buttonDrawable(context: Context): Drawable {
-        return ContextCompat.getDrawable(context, R.drawable.layout_rounded_bg_content)
+    override fun buttonDrawable(context: Context): Drawable =
+        ContextCompat.getDrawable(context, R.drawable.g1g1_promo_background)
             ?: ShapeDrawable()
-    }
 
     override fun configurePromoMenuView(view: PromoMenuView) {
         val context = view.context
+        view.binding.contentWrapper.setPadding(23.dpToPx(context), 0, 23.dpToPx(context), 0)
         view.background = ContextCompat.getDrawable(context, R.drawable.g1g1_menu_background)
         view.setTitleText(context.getString(R.string.promo_g1g1_prompt))
         view.setSubtitleText(context.getString(R.string.promo_g1g1_description))
 
         view.setDecoration(
             ContextCompat.getDrawable(context, R.drawable.g1g1_promo_menu_left),
-            ContextCompat.getDrawable(context, R.drawable.g1g1_promo_menu_right)
+            ContextCompat.getDrawable(context, R.drawable.g1g1_promo_menu_right),
         )
 
         view.binding.button.backgroundTintList =
-            ContextCompat.getColorStateList(context, R.color.content_background)
-        view.binding.button.setText(R.string.learn_more)
-        if (context.isUsingNightModeResources()) {
-            view.binding.button.setTextColor(ContextCompat.getColor(context, R.color.teal_100))
-        } else {
-            view.binding.button.setTextColor(ContextCompat.getColor(context, R.color.teal_10))
-        }
+            ContextCompat.getColorStateList(context, R.color.white)
+        view.binding.button.background.alpha = (0.3 * 255).toInt()
+        view.binding.button.setText(R.string.view_offer)
+        view.binding.button.setTextColor(ContextCompat.getColor(context, R.color.white))
         view.binding.button.setOnClickListener {
             menuOnNavigation(context)
         }
+
+        view.layoutParams =
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                130.dpToPx(context),
+            )
+        view.requestLayout()
     }
 
     override fun menuOnNavigation(context: Context) {
@@ -80,14 +86,14 @@ class GiftOneGetOneHabiticaPromotion(startDate: Date?, endDate: Date?) : Habitic
         binding.promoBannerLeftImage.setImageDrawable(
             ContextCompat.getDrawable(
                 context,
-                R.drawable.g1g1_promo_left
-            )
+                R.drawable.g1g1_promo_left,
+            ),
         )
         binding.promoBannerRightImage.setImageDrawable(
             ContextCompat.getDrawable(
                 context,
-                R.drawable.g1g1_promo_right
-            )
+                R.drawable.g1g1_promo_right,
+            ),
         )
         binding.promoBannerTitleImage.visibility = View.GONE
         binding.promoBannerDurationView.visibility = View.GONE
@@ -106,14 +112,14 @@ class GiftOneGetOneHabiticaPromotion(startDate: Date?, endDate: Date?) : Habitic
         binding.content.promoBannerLeftImage.setImageDrawable(
             ContextCompat.getDrawable(
                 context,
-                R.drawable.g1g1_promo_left
-            )
+                R.drawable.g1g1_promo_left,
+            ),
         )
         binding.content.promoBannerRightImage.setImageDrawable(
             ContextCompat.getDrawable(
                 context,
-                R.drawable.g1g1_promo_right
-            )
+                R.drawable.g1g1_promo_right,
+            ),
         )
         binding.content.promoBannerTitleImage.visibility = View.GONE
         binding.content.promoBannerDurationView.visibility = View.GONE
@@ -127,7 +133,7 @@ class GiftOneGetOneHabiticaPromotion(startDate: Date?, endDate: Date?) : Habitic
 
     override fun configureGemView(
         binding: PurchaseGemViewBinding,
-        regularAmount: Int
+        regularAmount: Int,
     ) {
     }
 
@@ -137,14 +143,14 @@ class GiftOneGetOneHabiticaPromotion(startDate: Date?, endDate: Date?) : Habitic
         fragment.binding?.promoBannerLeftImage?.setImageDrawable(
             ContextCompat.getDrawable(
                 context,
-                R.drawable.g1g1_promo_left
-            )
+                R.drawable.g1g1_promo_left,
+            ),
         )
         fragment.binding?.promoBannerRightImage?.setImageDrawable(
             ContextCompat.getDrawable(
                 context,
-                R.drawable.g1g1_promo_right
-            )
+                R.drawable.g1g1_promo_right,
+            ),
         )
         fragment.binding?.promoBannerTitleImage?.visibility = View.GONE
         fragment.binding?.promoBannerTitleText?.visibility = View.VISIBLE
@@ -155,29 +161,22 @@ class GiftOneGetOneHabiticaPromotion(startDate: Date?, endDate: Date?) : Habitic
             context.getString(
                 R.string.x_to_y,
                 formatter.format(startDate),
-                formatter.format(endDate)
+                formatter.format(endDate),
             )
         fragment.binding?.promoBannerDurationView?.setTextColor(
             ContextCompat.getColor(
                 context,
-                R.color.white
-            )
+                R.color.white,
+            ),
         )
         fragment.binding?.promptText?.setText(R.string.g1g1_promo_info_prompt)
-        fragment.binding?.promptText?.setTextColor(
-            ContextCompat.getColor(
-                context,
-                R.color.text_teal
-            )
-        )
-        fragment.binding?.promptButton?.background =
-            ContextCompat.getDrawable(context, R.drawable.layout_rounded_bg_brand_400)
+        fragment.binding?.promptButton?.background = buttonDrawable(context)
         fragment.binding?.promptButton?.setText(R.string.gift_a_subscription)
         fragment.binding?.promptButton?.setTextColor(ContextCompat.getColor(context, R.color.white))
         fragment.binding?.promptButton?.setOnClickListener {
             fragment.context?.let { context ->
                 SubscriptionFragment.showGiftSubscriptionDialog(
-                    context
+                    context,
                 )
             }
         }
@@ -190,7 +189,7 @@ class GiftOneGetOneHabiticaPromotion(startDate: Date?, endDate: Date?) : Habitic
             context.getString(
                 R.string.g1g1_promo_info_limitations_noutc,
                 limitationsFormatter.format(startDate),
-                limitationsFormatter.format(endDate)
+                limitationsFormatter.format(endDate),
             )
     }
 }

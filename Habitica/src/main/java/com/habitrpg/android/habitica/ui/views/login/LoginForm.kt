@@ -38,9 +38,6 @@ import com.habitrpg.common.habitica.views.HabiticaCircularProgressView
 @Composable
 fun LoginForm(
     onToggleFormType: () -> Unit,
-    server: String,
-    serverFieldState: LoginFieldState,
-    onServerChange: (String) -> Unit,
     email: String,
     emailFieldState: LoginFieldState,
     onEmailChange: (String) -> Unit,
@@ -56,7 +53,7 @@ fun LoginForm(
     var confirmPassword by remember { mutableStateOf("") }
     Column(
         horizontalAlignment = Alignment.Companion.CenterHorizontally,
-        modifier = modifier.widthIn(max = 480.dp)
+        modifier = modifier.widthIn(max = 480.dp),
     ) {
         Button(
             {
@@ -67,50 +64,36 @@ fun LoginForm(
             },
             colors = ButtonDefaults.textButtonColors(),
             contentPadding = PaddingValues(15.dp),
-            modifier = Modifier.Companion.fillMaxWidth().padding(bottom = 8.dp)
+            modifier = Modifier.Companion.fillMaxWidth().padding(bottom = 8.dp),
         ) {
-            ProvideTextStyle(TextStyle(fontSize=18.sp)) {
+            ProvideTextStyle(TextStyle(fontSize = 18.sp)) {
                 AnimatedContent(isRegistering) {
                     if (it) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 stringResource(R.string.already_have_an_account),
-                                color = colorResource(R.color.brand_600)
+                                color = colorResource(R.color.brand_600),
                             )
                             Text(
                                 stringResource(R.string.login_btn),
-                                color = colorResource(R.color.white)
+                                color = colorResource(R.color.white),
                             )
                         }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 stringResource(R.string.need_an_account),
-                                color = colorResource(R.color.brand_600)
+                                color = colorResource(R.color.brand_600),
                             )
                             Text(
                                 stringResource(R.string.register_btn),
-                                color = colorResource(R.color.white)
+                                color = colorResource(R.color.white),
                             )
                         }
                     }
                 }
             }
         }
-        LoginScreenField(
-            label = "Server",
-            value = server,
-            state = serverFieldState,
-            onValueChange = onServerChange,
-            icon = {
-                Image(
-                    painterResource(R.drawable.login_username),
-                    contentDescription = "Server",
-                )
-            },
-            errorMessage = if (serverFieldState == LoginFieldState.ERROR) "A valid URL starting with https:// or http:// is needed." else null,
-            modifier = Modifier.Companion.fillMaxWidth().padding(bottom = 10.dp),
-        )
         LoginScreenField(
             label = if (isRegistering) stringResource(R.string.email) else stringResource(R.string.username_or_email),
             value = email,
@@ -121,16 +104,15 @@ fun LoginForm(
                     if (it) {
                         Image(
                             painterResource(R.drawable.login_email),
-                            contentDescription = stringResource(R.string.email)
+                            contentDescription = stringResource(R.string.email),
                         )
                     } else {
                         Image(
                             painterResource(R.drawable.login_username),
-                            contentDescription = stringResource(R.string.email)
+                            contentDescription = stringResource(R.string.email),
                         )
                     }
                 }
-
             },
             modifier = Modifier.Companion.fillMaxWidth().padding(bottom = 10.dp),
         )
@@ -143,7 +125,7 @@ fun LoginForm(
             icon = {
                 Image(
                     painterResource(R.drawable.login_password),
-                    contentDescription = stringResource(R.string.password)
+                    contentDescription = stringResource(R.string.password),
                 )
             },
             errorMessage = if (passwordFieldState == LoginFieldState.ERROR) stringResource(R.string.password_too_short, 8) else null,
@@ -155,17 +137,25 @@ fun LoginForm(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
                 hideInput = true,
-                state = when {
-                    confirmPassword.isEmpty() -> LoginFieldState.DEFAULT
-                    confirmPassword == password && passwordFieldState == LoginFieldState.VALID -> LoginFieldState.VALID
-                    else -> LoginFieldState.ERROR
-                },
-                errorMessage = if (confirmPassword.isNotBlank() && confirmPassword != password &&
-                        passwordFieldState == LoginFieldState.VALID) stringResource(R.string.password_not_matching) else null,
+                state =
+                    when {
+                        confirmPassword.isEmpty() -> LoginFieldState.DEFAULT
+                        confirmPassword == password && passwordFieldState == LoginFieldState.VALID -> LoginFieldState.VALID
+                        else -> LoginFieldState.ERROR
+                    },
+                errorMessage =
+                    if (confirmPassword.isNotBlank() &&
+                        confirmPassword != password &&
+                        passwordFieldState == LoginFieldState.VALID
+                    ) {
+                        stringResource(R.string.password_not_matching)
+                    } else {
+                        null
+                    },
                 icon = {
                     Image(
                         painterResource(R.drawable.login_password),
-                        contentDescription = stringResource(R.string.confirmpassword)
+                        contentDescription = stringResource(R.string.confirmpassword),
                     )
                 },
                 modifier = Modifier.Companion.fillMaxWidth().padding(top = 10.dp),
@@ -177,31 +167,38 @@ fun LoginForm(
             } else {
                 Button(
                     onSubmit,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Companion.White,
-                        contentColor = colorResource(R.color.gray_50),
-                        disabledContainerColor = Color.White.copy(alpha = 0.5f),
-                        disabledContentColor = colorResource(R.color.gray_50)
-                    ),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = Color.Companion.White,
+                            contentColor = colorResource(R.color.gray_50),
+                            disabledContainerColor = Color.White.copy(alpha = 0.5f),
+                            disabledContentColor = colorResource(R.color.gray_50),
+                        ),
                     shape = HabiticaTheme.shapes.large,
                     contentPadding = PaddingValues(15.dp),
-                    enabled = if (isRegistering) {
-                        (emailFieldState == LoginFieldState.VALID && passwordFieldState == LoginFieldState.VALID && password == confirmPassword)
-                    } else {
-                        (email.isNotBlank() && password.isNotBlank())
-                    },
-                    modifier = Modifier.Companion.fillMaxWidth().padding(top = 30.dp)
+                    enabled =
+                        if (isRegistering) {
+                            (
+                                emailFieldState == LoginFieldState.VALID &&
+                                    passwordFieldState == LoginFieldState.VALID &&
+                                    password == confirmPassword
+                            )
+                        } else {
+                            (email.isNotBlank() && password.isNotBlank())
+                        },
+                    modifier = Modifier.Companion.fillMaxWidth().padding(top = 30.dp),
                 ) {
                     if (isRegistering) {
                         Text(
                             stringResource(R.string.action_continue),
                             fontWeight = FontWeight.Companion.Bold,
-                            fontSize = 18.sp
+                            fontSize = 18.sp,
                         )
                     } else {
                         Text(
-                            stringResource(R.string.login_btn), fontWeight = FontWeight.Companion.Bold,
-                            fontSize = 18.sp
+                            stringResource(R.string.login_btn),
+                            fontWeight = FontWeight.Companion.Bold,
+                            fontSize = 18.sp,
                         )
                     }
                 }
@@ -212,12 +209,12 @@ fun LoginForm(
                 onForgotPasswordClicked,
                 colors = ButtonDefaults.textButtonColors(),
                 contentPadding = PaddingValues(15.dp),
-                modifier = Modifier.Companion.fillMaxWidth()
+                modifier = Modifier.Companion.fillMaxWidth(),
             ) {
                 Text(
                     stringResource(R.string.forgot_pw_btn),
                     color = colorResource(R.color.white),
-                    fontSize = 18.sp
+                    fontSize = 18.sp,
                 )
             }
         }

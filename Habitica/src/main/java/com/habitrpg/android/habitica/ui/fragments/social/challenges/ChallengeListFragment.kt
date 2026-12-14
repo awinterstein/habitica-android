@@ -20,13 +20,11 @@ import com.habitrpg.android.habitica.ui.fragments.BaseFragment
 import com.habitrpg.android.habitica.ui.helpers.SafeDefaultItemAnimator
 import com.habitrpg.android.habitica.ui.viewmodels.MainUserViewModel
 import com.habitrpg.common.habitica.helpers.EmptyItem
-import com.habitrpg.common.habitica.helpers.ExceptionHandler
 import com.habitrpg.common.habitica.helpers.MainNavigationController
 import com.habitrpg.common.habitica.helpers.launchCatching
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -49,10 +47,8 @@ class ChallengeListFragment :
 
     override fun createBinding(
         inflater: LayoutInflater,
-        container: ViewGroup?
-    ): FragmentRefreshRecyclerviewBinding {
-        return FragmentRefreshRecyclerviewBinding.inflate(inflater, container, false)
-    }
+        container: ViewGroup?,
+    ): FragmentRefreshRecyclerviewBinding = FragmentRefreshRecyclerviewBinding.inflate(inflater, container, false)
 
     private var challengeAdapter: ChallengesListViewAdapter? = null
     private var viewUserChallengesOnly: Boolean = false
@@ -72,12 +68,14 @@ class ChallengeListFragment :
 
     override fun onDestroy() {
         challengeRepository.close()
+        socialRepository.close()
+        userRepository.close()
         super.onDestroy()
     }
 
     override fun onViewCreated(
         view: View,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ) {
         super.onViewCreated(view, savedInstanceState)
         if (savedInstanceState?.containsKey("viewUserChallengesOnly") == true) {
@@ -92,7 +90,7 @@ class ChallengeListFragment :
             binding?.recyclerView?.emptyItem =
                 EmptyItem(
                     getString(R.string.empty_challenge_list),
-                    getString(R.string.empty_discover_description)
+                    getString(R.string.empty_discover_description),
                 )
         }
         binding?.recyclerView?.layoutManager =
@@ -102,8 +100,9 @@ class ChallengeListFragment :
             binding?.recyclerView?.setBackgroundResource(R.color.content_background)
         }
 
-        lifecycleScope.launch(ExceptionHandler.coroutine()) {
-            socialRepository.getGroup(Group.TAVERN_ID)
+        viewLifecycleOwner.lifecycleScope.launchCatching {
+            socialRepository
+                .getGroup(Group.TAVERN_ID)
                 .combine(socialRepository.getUserGroups("guild")) { tavern, guilds ->
                     return@combine Pair(tavern, guilds)
                 }.collect {
@@ -113,12 +112,21 @@ class ChallengeListFragment :
                 }
         }
 
-        lifecycleScope.launchCatching {
-            challengeRepository.getCategoryOptions()
+        viewLifecycleOwner.lifecycleScope.launchCatching {
+            challengeRepository
+                .getCategoryOptions()
                 .filter { it.isNotEmpty() }
                 .collect { categoryOptions ->
                     this@ChallengeListFragment.categoryOptions = categoryOptions
                 }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launchCatching {
+            userRepository.getUser().collect { user ->
+                user?.challenges?.let { memberships ->
+                    challengeAdapter?.updateChallengeMemberships(memberships)
+                }
+            }
         }
 
         binding?.recyclerView?.itemAnimator = SafeDefaultItemAnimator()
@@ -130,7 +138,7 @@ class ChallengeListFragment :
             object : RecyclerView.OnScrollListener() {
                 override fun onScrollStateChanged(
                     recyclerView: RecyclerView,
-                    newState: Int
+                    newState: Int,
                 ) {
                     super.onScrollStateChanged(recyclerView, newState)
 
@@ -138,7 +146,7 @@ class ChallengeListFragment :
                         retrieveChallengesPage()
                     }
                 }
-            }
+            },
         )
 
         retrieveChallengesPage(true)
@@ -147,14 +155,13 @@ class ChallengeListFragment :
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("viewUserChallengesOnly", viewUserChallengesOnly)
         super.onSaveInstanceState(outState)
-
     }
 
     private fun openDetailFragment(challengeID: String) {
         MainNavigationController.navigate(
             ChallengesOverviewFragmentDirections.openChallengeDetail(
-                challengeID
-            )
+                challengeID,
+            ),
         )
     }
 
@@ -169,7 +176,7 @@ class ChallengeListFragment :
     }
 
     private fun loadLocalChallenges() {
-        lifecycleScope.launchCatching {
+        viewLifecycleOwner.lifecycleScope.launchCatching {
             val flow =
                 if (viewUserChallengesOnly) {
                     challengeRepository.getUserChallenges()
@@ -211,7 +218,7 @@ class ChallengeListFragment :
             ChallengeFilterDialogHolder.showDialog(
                 activity,
                 allGroups,
-                filterOptions
+                filterOptions,
             ) {
                 changeFilter(it)
             }
@@ -221,5 +228,10 @@ class ChallengeListFragment :
     private fun changeFilter(challengeFilterOptions: ChallengeFilterOptions) {
         filterOptions = challengeFilterOptions
         challengeAdapter?.filter(challengeFilterOptions)
+        updateFilterBadge()
+    }
+
+    fun updateFilterBadge() {
+        (parentFragment as? ChallengesOverviewFragment)?.updateFilterBadge(filterOptions)
     }
 }

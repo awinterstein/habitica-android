@@ -1,6 +1,13 @@
 package com.habitrpg.android.habitica.ui.views.login
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.util.Patterns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.animateDpAsState
@@ -12,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ProvideTextStyle
@@ -51,9 +59,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitrpg.android.habitica.R
+import com.habitrpg.android.habitica.helpers.LocalNetworkAccess
 import com.habitrpg.android.habitica.ui.viewmodels.AuthenticationViewModel
 import com.habitrpg.android.habitica.ui.views.LoginFieldState
+import com.habitrpg.common.habitica.api.ServerSettings
 import com.habitrpg.common.habitica.extensions.layoutInflater
 import com.habitrpg.common.habitica.helpers.launchCatching
 
@@ -64,7 +76,12 @@ enum class LoginScreenState {
 }
 
 @Composable
-fun LoginScreen(authenticationViewModel: AuthenticationViewModel, useNewAuthFlow: Boolean, onNextOnboardingStep: (Boolean) -> Unit, onForgotPasswordClicked: () -> Unit, modifier: Modifier = Modifier) {
+fun LoginScreen(
+    authenticationViewModel: AuthenticationViewModel,
+    onNextOnboardingStep: (Boolean) -> Unit,
+    onForgotPasswordClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val showLoading by authenticationViewModel.showAuthProgress.collectAsState(false)
 
     LaunchedEffect(authenticationViewModel) {
@@ -77,9 +94,7 @@ fun LoginScreen(authenticationViewModel: AuthenticationViewModel, useNewAuthFlow
 
     val coroutineScope = rememberCoroutineScope()
 
-    var loginScreenState by remember { mutableStateOf(LoginScreenState.LOGIN) }
-    var server by authenticationViewModel.server
-    var serverFieldState by remember { mutableStateOf(LoginFieldState.DEFAULT) }
+    var loginScreenState by remember { mutableStateOf(LoginScreenState.INITIAL) }
     var password by authenticationViewModel.password
     var passwordFieldState by remember { mutableStateOf(LoginFieldState.DEFAULT) }
     var email by authenticationViewModel.email
@@ -95,14 +110,14 @@ fun LoginScreen(authenticationViewModel: AuthenticationViewModel, useNewAuthFlow
             modifier = Modifier.fillMaxSize(),
         )
         Column(
-            modifier = Modifier.fillMaxSize().align(Alignment.BottomCenter)
+            modifier = Modifier.fillMaxSize().align(Alignment.BottomCenter),
         ) {
             Spacer(modifier = Modifier.weight(1f))
             Image(
                 painterResource(R.drawable.login_background),
                 contentDescription = null,
                 contentScale = ContentScale.FillHeight,
-                modifier = Modifier.height(318.dp)
+                modifier = Modifier.height(318.dp),
             )
             AnimatedVisibility(
                 loginScreenState == LoginScreenState.INITIAL,
@@ -110,31 +125,108 @@ fun LoginScreen(authenticationViewModel: AuthenticationViewModel, useNewAuthFlow
                 exit = shrinkVertically(shrinkTowards = Alignment.Top),
             ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(200.dp).background(
+                    modifier =
+                        Modifier.fillMaxWidth().height(200.dp).background(
                             Brush.verticalGradient(
                                 listOf(
                                     Color(0xFFA995EA),
-                                    colorResource(R.color.brand_400)
-                                )
-                            )
-                        )
+                                    colorResource(R.color.brand_400),
+                                ),
+                            ),
+                        ),
                 )
             }
         }
         AnimatedVisibility(
             loginScreenState != LoginScreenState.INITIAL,
-            enter = fadeIn(), exit = fadeOut(),
-            modifier = Modifier.padding(WindowInsets.systemBars.asPaddingValues())
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.padding(WindowInsets.systemBars.asPaddingValues()),
         ) {
             Button(
                 {
                     loginScreenState = LoginScreenState.INITIAL
                 },
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                modifier = Modifier.align(Alignment.TopStart)
+                modifier = Modifier.align(Alignment.TopStart),
             ) {
                 Image(painterResource(R.drawable.arrow_back), contentDescription = null)
             }
+        }
+        val customServerUrl by authenticationViewModel.customServerUrl.collectAsStateWithLifecycle()
+        val serverSettingsRevealed by authenticationViewModel.serverSettingsRevealed.collectAsStateWithLifecycle()
+        val hasCustomServer = customServerUrl?.isNotBlank() == true
+        // A server on the local network can only be reached with the local network permission
+        var localNetworkDenied by remember { mutableStateOf(false) }
+        val localNetworkPermission =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                localNetworkDenied = !granted
+            }
+        LaunchedEffect(customServerUrl) {
+            if (LocalNetworkAccess.isNeeded(context, authenticationViewModel.hostConfig.address)) {
+                localNetworkPermission.launch(LocalNetworkAccess.PERMISSION)
+            } else {
+                localNetworkDenied = false
+            }
+        }
+        // Back from the app settings, where the permission may have been granted
+        LifecycleResumeEffect(Unit) {
+            if (LocalNetworkAccess.isGranted(context)) {
+                localNetworkDenied = false
+            }
+            onPauseOrDispose {}
+        }
+        // Not on the first screen, where the message would be hidden behind its buttons
+        AnimatedVisibility(
+            localNetworkDenied && loginScreenState != LoginScreenState.INITIAL,
+            enter = fadeIn(tween(300, 400)),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Text(
+                text = stringResource(R.string.local_network_permission_needed),
+                fontSize = 14.sp,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .padding(WindowInsets.systemBars.asPaddingValues())
+                        .padding(16.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .clickable {
+                            val activity = context as? Activity
+                            if (activity != null && !activity.shouldShowRequestPermissionRationale(LocalNetworkAccess.PERMISSION)) {
+                                // Android does not show the prompt anymore after it was refused twice
+                                try {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null),
+                                        ),
+                                    )
+                                } catch (ignored: ActivityNotFoundException) {
+                                }
+                            } else {
+                                localNetworkPermission.launch(LocalNetworkAccess.PERMISSION)
+                            }
+                        }.padding(12.dp),
+            )
+        }
+        if (hasCustomServer || serverSettingsRevealed) {
+            val serverUrl = customServerUrl?.takeIf { it.isNotBlank() } ?: stringResource(com.habitrpg.common.habitica.R.string.base_url)
+            val serverHost = Uri.parse(serverUrl).host ?: serverUrl
+            Text(
+                text = "⚙️ $serverHost",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color.White,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(WindowInsets.systemBars.asPaddingValues())
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clickable { authenticationViewModel.showServerSettings() },
+            )
         }
         val logoPadding by animateDpAsState(
             if (loginScreenState == LoginScreenState.INITIAL) {
@@ -142,37 +234,41 @@ fun LoginScreen(authenticationViewModel: AuthenticationViewModel, useNewAuthFlow
             } else {
                 50.dp
             },
-            animationSpec = tween(
-                delayMillis = if (loginScreenState == LoginScreenState.INITIAL) 400 else 0,
-                easing = EaseInOut
-            ),
-            label = "padding"
+            animationSpec =
+                tween(
+                    delayMillis = if (loginScreenState == LoginScreenState.INITIAL) 400 else 0,
+                    easing = EaseInOut,
+                ),
+            label = "padding",
         )
-        val logoScale by animateFloatAsState(if (loginScreenState == LoginScreenState.INITIAL) {
+        val logoScale by animateFloatAsState(
+            if (loginScreenState == LoginScreenState.INITIAL) {
                 1f
             } else {
                 0.66f
             },
-            animationSpec = tween(
-                delayMillis = if (loginScreenState == LoginScreenState.INITIAL) 400 else 0,
-                easing = EaseInOut
-            ),
-            label = "logoScale")
+            animationSpec =
+                tween(
+                    delayMillis = if (loginScreenState == LoginScreenState.INITIAL) 400 else 0,
+                    easing = EaseInOut,
+                ),
+            label = "logoScale",
+        )
         ProvideTextStyle(TextStyle(fontSize = 18.sp)) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().padding(WindowInsets.systemBars.asPaddingValues()).padding(horizontal = 20.dp)
+                modifier = Modifier.fillMaxWidth().padding(WindowInsets.systemBars.asPaddingValues()).padding(horizontal = 20.dp),
             ) {
                 Image(
                     painterResource(R.drawable.login_logo),
                     contentScale = ContentScale.Fit,
                     contentDescription = null,
-                    modifier = Modifier.padding(top = logoPadding).scale(logoScale)
+                    modifier = Modifier.padding(top = logoPadding).scale(logoScale),
                 )
                 AnimatedVisibility(
                     loginScreenState == LoginScreenState.INITIAL,
                     enter = fadeIn(tween(300, 500)) + expandVertically(tween(300, 500)),
-                    exit = fadeOut()
+                    exit = fadeOut(),
                 ) {
                     Text(
                         stringResource(R.string.enjoy_getting_things_done),
@@ -181,89 +277,75 @@ fun LoginScreen(authenticationViewModel: AuthenticationViewModel, useNewAuthFlow
                         fontWeight = FontWeight.SemiBold,
                         color = colorResource(R.color.brand_600),
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 30.dp)
-                            .padding(horizontal = 30.dp)
+                        modifier =
+                            Modifier
+                                .padding(top = 30.dp)
+                                .padding(horizontal = 30.dp),
                     )
                 }
                 AnimatedVisibility(
                     loginScreenState != LoginScreenState.INITIAL,
                     enter = fadeIn(tween(300, 400)),
-                    exit = fadeOut()
+                    exit = fadeOut(),
                 ) {
                     LoginForm(
                         onToggleFormType = {
                             loginScreenState =
                                 if (loginScreenState == LoginScreenState.LOGIN) LoginScreenState.REGISTER else LoginScreenState.LOGIN
                         },
-                        server = server,
-                        serverFieldState = serverFieldState,
-                        onServerChange = {
-                            server = it
-                            serverFieldState = if (it.isEmpty()) {
-                                LoginFieldState.DEFAULT
-                            } else if (Patterns.WEB_URL.matcher(it).matches()) {
-                                LoginFieldState.VALID
-                            } else {
-                                LoginFieldState.ERROR
-                            }
-                        },
                         email = email,
                         emailFieldState = emailFieldState,
                         onEmailChange = {
                             email = it
-                            emailFieldState = if (loginScreenState == LoginScreenState.REGISTER) {
-                                if (it.isEmpty()) {
-                                    LoginFieldState.DEFAULT
-                                } else if (Patterns.EMAIL_ADDRESS.matcher(it).matches()) {
-                                    LoginFieldState.VALID
+                            emailFieldState =
+                                if (loginScreenState == LoginScreenState.REGISTER) {
+                                    if (it.isEmpty()) {
+                                        LoginFieldState.DEFAULT
+                                    } else if (Patterns.EMAIL_ADDRESS.matcher(it).matches()) {
+                                        LoginFieldState.VALID
+                                    } else {
+                                        LoginFieldState.ERROR
+                                    }
                                 } else {
-                                    LoginFieldState.ERROR
+                                    LoginFieldState.DEFAULT
                                 }
-                            } else {
-                                LoginFieldState.DEFAULT
-                            }
                         },
                         password = password,
                         passwordFieldState = passwordFieldState,
                         onPasswordChange = {
                             password = it
-                            passwordFieldState = if (loginScreenState == LoginScreenState.REGISTER) {
-                                if (it.isEmpty()) {
-                                    LoginFieldState.DEFAULT
-                                } else if (it.length >= 8) {
-                                    LoginFieldState.VALID
+                            passwordFieldState =
+                                if (loginScreenState == LoginScreenState.REGISTER) {
+                                    if (it.isEmpty()) {
+                                        LoginFieldState.DEFAULT
+                                    } else if (it.length >= 8) {
+                                        LoginFieldState.VALID
+                                    } else {
+                                        LoginFieldState.ERROR
+                                    }
                                 } else {
-                                    LoginFieldState.ERROR
+                                    LoginFieldState.DEFAULT
                                 }
-                            } else {
-                                LoginFieldState.DEFAULT
-                            }
                         },
                         isRegistering = loginScreenState == LoginScreenState.REGISTER,
                         onSubmit = {
                             coroutineScope.launchCatching {
-                                authenticationViewModel.changeServer()
-
                                 if (loginScreenState == LoginScreenState.REGISTER) {
-                                    if (useNewAuthFlow) {
-                                        authenticationViewModel.checkEmail()
-                                    } else {
-                                        authenticationViewModel.register()
-                                    }
+                                    authenticationViewModel.checkEmail()
                                 } else {
                                     authenticationViewModel.login()
                                 }
                             }
                         },
                         showLoading = showLoading,
-                        onForgotPasswordClicked = onForgotPasswordClicked
+                        onForgotPasswordClicked = onForgotPasswordClicked,
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 AnimatedVisibility(
                     loginScreenState == LoginScreenState.INITIAL,
                     enter = fadeIn(tween(300, 500)) + expandVertically(tween(300, 400), clip = false),
-                    exit = fadeOut() + shrinkVertically(tween(300, 200), clip = false)
+                    exit = fadeOut() + shrinkVertically(tween(300, 200), clip = false),
                 ) {
                     LoginInitialButtons({
                         loginScreenState = LoginScreenState.LOGIN
@@ -273,5 +355,15 @@ fun LoginScreen(authenticationViewModel: AuthenticationViewModel, useNewAuthFlow
                 }
             }
         }
+    }
+    val showServerSettingDialog: ServerSettings? by authenticationViewModel.showServerSettingsDialog.collectAsStateWithLifecycle(null)
+    showServerSettingDialog?.let { serverSettings ->
+        val baseUrl = context.getString(com.habitrpg.common.habitica.R.string.base_url)
+        ServerSettingsDialog(
+            serverSettings = serverSettings.copy(baseUrl = baseUrl),
+            onApply = authenticationViewModel::onServerSettingsChanged,
+            onReset = { authenticationViewModel.onServerSettingsReset(baseUrl) },
+            onDismissRequest = authenticationViewModel::onServerSettingsDismissed,
+        )
     }
 }

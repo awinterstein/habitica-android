@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.getSystemService
+import androidx.core.content.edit
 import androidx.core.util.PatternsCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
@@ -27,6 +28,7 @@ import com.habitrpg.android.habitica.R
 import com.habitrpg.android.habitica.extensions.addCancelButton
 import com.habitrpg.android.habitica.extensions.addCloseButton
 import com.habitrpg.android.habitica.extensions.addOkButton
+import com.habitrpg.android.habitica.helpers.AnalyticsManager
 import com.habitrpg.android.habitica.models.user.User
 import com.habitrpg.android.habitica.ui.activities.FixCharacterValuesActivity
 import com.habitrpg.android.habitica.ui.fragments.preferences.HabiticaAccountDialog.AccountUpdateConfirmed
@@ -47,7 +49,6 @@ import com.habitrpg.common.habitica.helpers.ExceptionHandler
 import com.habitrpg.common.habitica.helpers.MainNavigationController
 import com.habitrpg.common.habitica.helpers.launchCatching
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import javax.inject.Inject
 
@@ -57,6 +58,10 @@ class AccountPreferenceFragment :
     SharedPreferences.OnSharedPreferenceChangeListener,
     AccountUpdateConfirmed {
     val viewModel: AuthenticationViewModel by viewModels()
+
+    @Inject
+    lateinit var analytics: AnalyticsManager
+
 
     @Inject
     lateinit var hostConfig: HostConfig
@@ -75,15 +80,22 @@ class AccountPreferenceFragment :
         super.onCreate(savedInstanceState)
         findPreference<Preference>("confirm_username")?.isVisible =
             user?.flags?.verifiedUsername == false
+    }
 
-        lifecycleScope.launchCatching {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+
+        viewLifecycleOwner.lifecycleScope.launchCatching {
             viewModel.authenticationSuccess.collect { registered ->
                 if (registered == null) return@collect
                 displayAuthenticationSuccess(lastAuthenticationMethod ?: "Unknown")
             }
         }
 
-        lifecycleScope.launchCatching {
+        viewLifecycleOwner.lifecycleScope.launchCatching {
             userRepository.getUser().collect { user ->
                 this@AccountPreferenceFragment.user = user
             }
@@ -127,7 +139,11 @@ class AccountPreferenceFragment :
         }
         val googlePref = findPreference<ExtraLabelPreference>("google_auth")
         if (user.authentication?.hasGoogleAuth == true) {
-            googlePref?.summary = user.authentication?.googleAuthentication?.emails?.firstOrNull()
+            googlePref?.summary =
+                user.authentication
+                    ?.googleAuthentication
+                    ?.emails
+                    ?.firstOrNull()
             googlePref?.extraText = getString(R.string.disconnect)
             googlePref?.extraTextColor =
                 context?.let { ContextCompat.getColor(it, R.color.text_red) }
@@ -139,7 +155,11 @@ class AccountPreferenceFragment :
         }
         val applePref = findPreference<ExtraLabelPreference>("apple_auth")
         if (user.authentication?.hasAppleAuth == true) {
-            applePref?.summary = user.authentication?.appleAuthentication?.emails?.firstOrNull()
+            applePref?.summary =
+                user.authentication
+                    ?.appleAuthentication
+                    ?.emails
+                    ?.firstOrNull()
             applePref?.extraText = getString(R.string.disconnect)
             applePref?.extraTextColor =
                 context?.let { ContextCompat.getColor(it, R.color.text_red) }
@@ -149,7 +169,10 @@ class AccountPreferenceFragment :
         val facebookPref = findPreference<ExtraLabelPreference>("facebook_auth")
         if (user.authentication?.hasFacebookAuth == true) {
             facebookPref?.summary =
-                user.authentication?.facebookAuthentication?.emails?.firstOrNull()
+                user.authentication
+                    ?.facebookAuthentication
+                    ?.emails
+                    ?.firstOrNull()
             facebookPref?.extraText = getString(R.string.disconnect)
             facebookPref?.extraTextColor =
                 context?.let { ContextCompat.getColor(it, R.color.text_red) }
@@ -176,10 +199,22 @@ class AccountPreferenceFragment :
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         when (preference.key) {
-            "username" -> showLoginNameDialog()
-            "confirm_username" -> showConfirmUsernameDialog()
+            "username" -> {
+                showLoginNameDialog()
+            }
+
+            "confirm_username" -> {
+                showConfirmUsernameDialog()
+            }
+
             "email" -> {
-                if (user?.authentication?.hasPassword != true && user?.authentication?.localAuthentication?.email?.isNotBlank() != true) {
+                if (user?.authentication?.hasPassword != true &&
+                    user
+                        ?.authentication
+                        ?.localAuthentication
+                        ?.email
+                        ?.isNotBlank() != true
+                ) {
                     showAddPasswordDialog(true)
                 } else {
                     showEmailDialog()
@@ -190,9 +225,16 @@ class AccountPreferenceFragment :
                 if (user?.authentication?.hasPassword == true) {
                     showChangePasswordDialog()
                 } else {
-                    showAddPasswordDialog(user?.authentication?.localAuthentication?.email?.isNotBlank() != true)
+                    showAddPasswordDialog(
+                        user
+                            ?.authentication
+                            ?.localAuthentication
+                            ?.email
+                            ?.isNotBlank() != true,
+                    )
                 }
             }
+
             "privacy_preferences" -> {
                 showAsBottomSheet { dismiss ->
                     var analyticsConsent by remember { mutableStateOf(user?.preferences?.analyticsConsent ?: false) }
@@ -201,14 +243,23 @@ class AccountPreferenceFragment :
                         analyticsConsent,
                         { newValue ->
                             lifecycleScope.launchCatching {
+                                if (!newValue) {
+                                    applyAnalyticsConsent(false)
+                                    analyticsConsent = false
+                                }
                                 val user = userRepository.updateUser("preferences.analyticsConsent", newValue)
-                                analyticsConsent = user?.preferences?.analyticsConsent ?: false
+                                val consent = user?.preferences?.analyticsConsent ?: false
+                                if (consent != analyticsConsent) {
+                                    applyAnalyticsConsent(consent)
+                                    analyticsConsent = consent
+                                }
                             }
                         },
-                        isSettingConsent
+                        isSettingConsent,
                     )
                 }
             }
+
             "UserID" -> {
                 copyValue(getString(R.string.SP_userID), user?.id)
                 return true
@@ -219,24 +270,34 @@ class AccountPreferenceFragment :
                 return true
             }
 
-            "display_name" ->
+            "display_name" -> {
                 updateUser(
                     "profile.name",
                     user?.profile?.name,
                     getString(R.string.display_name),
                 )
+            }
 
-            "photo_url" ->
+            "photo_url" -> {
                 updateUser(
                     "profile.imageUrl",
                     user?.profile?.imageUrl,
                     getString(R.string.photo_url),
                 )
+            }
 
-            "about" -> updateUser("profile.blurb", user?.profile?.blurb, getString(R.string.about))
+            "about" -> {
+                updateUser("profile.blurb", user?.profile?.blurb, getString(R.string.about))
+            }
 
-            "reset_account" -> showAccountResetConfirmation(user)
-            "delete_account" -> showAccountDeleteConfirmation(user)
+            "reset_account" -> {
+                showAccountResetConfirmation(user)
+            }
+
+            "delete_account" -> {
+                showAccountDeleteConfirmation(user)
+            }
+
             "fixCharacterValues" -> {
                 val intent = Intent(activity, FixCharacterValuesActivity::class.java)
                 activity?.startActivity(intent)
@@ -253,7 +314,7 @@ class AccountPreferenceFragment :
             val dialog = HabiticaAlertDialog(context)
             dialog.setTitle(R.string.are_you_sure)
             dialog.addButton(R.string.disconnect, true) { _, _ ->
-                lifecycleScope.launch {
+                lifecycleScope.launchCatching {
                     val success = viewModel.removeSocialAuth(network)
                     if (success) {
                         displayDisconnectSuccess(networkName)
@@ -305,19 +366,19 @@ class AccountPreferenceFragment :
                 lifecycleScope.launchCatching {
                     KeyboardUtil.dismissKeyboard(activity)
                     lifecycleScope.launchCatching {
-                        val response = userRepository.updatePassword(
-                            oldPassword,
-                            newPassword,
-                            newPassword,
-                        )
+                        val response =
+                            userRepository.updatePassword(
+                                oldPassword,
+                                newPassword,
+                                newPassword,
+                            )
                         response?.apiToken?.let {
                             viewModel.saveTokens(it, user?.id ?: "")
                         }
                     }
                 }
-            }
+            },
         ).show(childFragmentManager, ChangePasswordBottomSheet.TAG)
-
     }
 
     private fun showForgotPasswordDialog() {
@@ -329,7 +390,7 @@ class AccountPreferenceFragment :
         val lp =
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
+                LinearLayout.LayoutParams.MATCH_PARENT,
             )
         input.layoutParams = lp
         val alertDialog = HabiticaAlertDialog(requireContext())
@@ -379,7 +440,12 @@ class AccountPreferenceFragment :
                 emailEditText?.showErrorIfNecessary()
                 passwordEditText?.showErrorIfNecessary()
                 passwordRepeatEditText?.showErrorIfNecessary()
-                if ((showEmail && emailEditText?.isValid != true) || passwordEditText?.isValid != true || passwordRepeatEditText?.isValid != true) return@addButton
+                if ((showEmail && emailEditText?.isValid != true) ||
+                    passwordEditText?.isValid != true ||
+                    passwordRepeatEditText?.isValid != true
+                ) {
+                    return@addButton
+                }
                 val email =
                     if (showEmail) emailEditText?.text else user?.authentication?.findFirstSocialEmail()
                 lifecycleScope.launchCatching {
@@ -424,7 +490,7 @@ class AccountPreferenceFragment :
                         emailEditText.text.toString(),
                         passwordEditText?.text.toString(),
                     )
-                    lifecycleScope.launch(ExceptionHandler.coroutine()) {
+                    lifecycleScope.launchCatching {
                         userRepository.retrieveUser(true, true)
                     }
                     configurePreference(findPreference("email"), emailEditText.text.toString())
@@ -490,21 +556,19 @@ class AccountPreferenceFragment :
             dialog?.setTitle(R.string.unable_to_delete)
             dialog?.setMessage(R.string.delete_account_subscription_active)
             dialog?.addButton(R.string.go_to_subscription, false) { _, _ ->
-                MainNavigationController.navigate(R.id.subscriptionPurchaseActivity)
+                MainNavigationController.navigate(R.id.subscriptionPurchaseFragment)
             }
             dialog?.addCloseButton()
             dialog?.show()
             return
         }
-        val habiticaAccountDialog = context?.let { HabiticaAccountDialog(it) }
-        habiticaAccountDialog?.accountAction = "delete_account"
-        habiticaAccountDialog?.accountUpdateConfirmed = this
-        habiticaAccountDialog?.user = user
-        habiticaAccountDialog?.show(childFragmentManager, HabiticaAccountDialog.TAG)
+        val habiticaAccountDialog = HabiticaAccountDialog()
+        habiticaAccountDialog.accountAction = "delete_account"
+        habiticaAccountDialog.accountUpdateConfirmed = this
+        habiticaAccountDialog.user = user
+        habiticaAccountDialog.show(childFragmentManager, HabiticaAccountDialog.TAG)
 
-        if (habiticaAccountDialog != null) {
-            accountDialog = habiticaAccountDialog
-        }
+        accountDialog = habiticaAccountDialog
     }
 
     private fun deleteAccount(password: String) {
@@ -532,15 +596,13 @@ class AccountPreferenceFragment :
     }
 
     private fun showAccountResetConfirmation(user: User?) {
-        val habiticaAccountDialog = context?.let { HabiticaAccountDialog(it) }
-        habiticaAccountDialog?.accountAction = "reset_account"
-        habiticaAccountDialog?.accountUpdateConfirmed = this
-        habiticaAccountDialog?.user = user
-        habiticaAccountDialog?.show(parentFragmentManager, "account")
+        val habiticaAccountDialog = HabiticaAccountDialog()
+        habiticaAccountDialog.accountAction = "reset_account"
+        habiticaAccountDialog.accountUpdateConfirmed = this
+        habiticaAccountDialog.user = user
+        habiticaAccountDialog.show(parentFragmentManager, "account")
 
-        if (habiticaAccountDialog != null) {
-            accountDialog = habiticaAccountDialog
-        }
+        accountDialog = habiticaAccountDialog
     }
 
     private fun showConfirmUsernameDialog() {
@@ -561,11 +623,32 @@ class AccountPreferenceFragment :
 
     private fun resetAccount(confirmationString: String) {
         val dialog = activity?.let { HabiticaProgressDialog.show(it, R.string.resetting_account) }
-        lifecycleScope.launch(ExceptionHandler.coroutine()) {
-            userRepository.resetAccount(confirmationString)
+        lifecycleScope.launchCatching({ throwable ->
             dialog?.dismiss()
-            accountDialog.dismiss()
+            if (throwable is HttpException && throwable.code() == 401) {
+                accountDialog.showIncorrectPasswordError(getString(R.string.incorrect_password))
+            } else {
+                val errorDialog = context?.let { HabiticaAlertDialog(it) }
+                errorDialog?.setTitle(R.string.authentication_error_title)
+                errorDialog?.setMessage(R.string.incorrect_password)
+                errorDialog?.addCloseButton()
+                errorDialog?.show()
+            }
+            ExceptionHandler.reportError(throwable)
+        }) {
+            val success = userRepository.resetAccount(confirmationString)
+            dialog?.dismiss()
+            if (success == true) {
+                accountDialog.dismiss()
+            } else {
+                accountDialog.showIncorrectPasswordError(getString(R.string.incorrect_password))
+            }
         }
+    }
+
+    private fun applyAnalyticsConsent(consent: Boolean) {
+        analytics.setAnalyticsConsent(consent)
+        preferenceManager.sharedPreferences?.edit { putBoolean("analytics_consent_given", consent) }
     }
 
     private fun copyValue(
