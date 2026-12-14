@@ -1,10 +1,24 @@
 package com.habitrpg.android.habitica.helpers
 
-object CrashReporter {
-    fun setCustomKey(key: String, value: String) {
-        // not doing anything for the self-hosted version
-    }
-    fun recordException(throwable: Throwable) {
-        // not doing anything for the self-hosted version
-    }
+import javax.inject.Inject
+
+interface CrashReporter {
+    fun setCustomKey(
+        key: String,
+        value: String,
+    )
+
+    fun recordException(throwable: Throwable)
 }
+
+// Crash reporting is disabled for the self-hosted version.
+class NoOpCrashReporter
+    @Inject
+    constructor() : CrashReporter {
+        override fun setCustomKey(
+            key: String,
+            value: String,
+        ) = Unit
+
+        override fun recordException(throwable: Throwable) = Unit
+    }

@@ -1,26 +1,58 @@
 
+import com.android.build.api.dsl.ApplicationExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 plugins {
-    id(libs.plugins.android.application.get().pluginId)
-    id(libs.plugins.kotlin.android.get().pluginId)
-    id(libs.plugins.ksp.get().pluginId)
-    id(libs.plugins.hilt.get().pluginId)
-    id(libs.plugins.habitrpg.convention.get().pluginId)
-    id(libs.plugins.habitrpg.application.get().pluginId)
-    id(libs.plugins.google.service.get().pluginId)
+    id(
+        libs.plugins.android.application
+            .get()
+            .pluginId,
+    )
+    id(
+        libs.plugins.ksp
+            .get()
+            .pluginId,
+    )
+    id(
+        libs.plugins.hilt
+            .get()
+            .pluginId,
+    )
+    id(
+        libs.plugins.habitrpg.convention
+            .get()
+            .pluginId,
+    )
+    id(
+        libs.plugins.habitrpg.application
+            .get()
+            .pluginId,
+    )
+    id(
+        libs.plugins.google.service
+            .get()
+            .pluginId,
+    )
 }
 
-android {
+extensions.configure<ApplicationExtension> {
     namespace = "com.habitrpg.android.habitica"
-    compileSdk = libs.versions.targetSdk.get().toInt()
+    compileSdk =
+        libs.versions.targetSdk
+            .get()
+            .toInt()
 
     defaultConfig {
         applicationId = "com.habitrpg.android.habitica"
-        minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.wearOsTargetSdk.get().toInt()
-        compileSdk = libs.versions.targetSdk.get().toInt()
+        minSdk =
+            libs.versions.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.wearOsTargetSdk
+                .get()
+                .toInt()
 
         buildConfigField("String", "TESTING_LEVEL", "\"production\"")
     }
@@ -35,6 +67,7 @@ android {
             isMinifyEnabled = false
             isDebuggable = true
             ext["alwaysUpdateBuildId"] = false
+            enableUnitTestCoverage = true
             resValue("string", "app_name", "Habitica Debug")
         }
         release {
@@ -45,9 +78,16 @@ android {
         }
     }
 
+    productFlavors {
+        named("prod") {
+            buildConfigField("String", "STAGING_KEY", "\"\"")
+        }
+    }
+
     buildFeatures {
         viewBinding = true
         buildConfig = true
+        resValues = true
     }
 
     testOptions {
@@ -80,11 +120,19 @@ dependencies {
     implementation(libs.wear)
     implementation(libs.wear.input)
 
-    //Networking
+    // Networking
     implementation(libs.bundles.okhttp)
 
-    //REST API handling
-    implementation(libs.retrofit) { exclude(module = libs.okhttp.asProvider().get().name) }
+    // REST API handling
+    implementation(libs.retrofit) {
+        exclude(
+            module =
+                libs.okhttp
+                    .asProvider()
+                    .get()
+                    .name,
+        )
+    }
     implementation(libs.retrofit2.converter.moshi)
     implementation(libs.moshi.kotlin)
     implementation(libs.coordinatorlayout)
@@ -103,7 +151,7 @@ dependencies {
     implementation(libs.preference)
     implementation(libs.navigation.fragment)
 
-    implementation(libs.google.play.auth)
+    implementation(libs.coroutine.play.services)
 
     implementation(libs.appcompat)
 
@@ -112,7 +160,14 @@ dependencies {
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlin.reflect)
 
-    implementation(libs.core.splashscreen) { exclude(module = libs.core.ktx.get().name) }
+    implementation(libs.core.splashscreen) {
+        exclude(
+            module =
+                libs.core.ktx
+                    .get()
+                    .name,
+        )
+    }
 
     testImplementation(libs.bundles.test.implementation)
     testImplementation(libs.mockk.android)

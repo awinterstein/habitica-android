@@ -5,15 +5,14 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
-import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.activity.addCallback
+import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,20 +44,20 @@ import com.habitrpg.common.habitica.models.auth.UserAuthResponse
 import com.habitrpg.common.habitica.theme.HabiticaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.math.roundToInt
 
-enum class OnboardingSteps(val id: Int) {
+enum class OnboardingSteps(
+    val id: Int,
+) {
     INTRO(1),
     LOGIN(2),
     USERNAME(3),
-    SETUP(4)
+    SETUP(4),
 }
 
 @AndroidEntryPoint
-class OnboardingActivity: BaseActivity() {
+class OnboardingActivity : ComposeActivity() {
     private lateinit var binding: ActivityLoginBinding
 
     val authenticationViewModel: AuthenticationViewModel by viewModels()
@@ -67,17 +66,9 @@ class OnboardingActivity: BaseActivity() {
 
     @Inject
     lateinit var configManager: AppConfigManager
+
     @Inject
     lateinit var customizationRepository: SetupCustomizationRepository
-
-    override fun getLayoutResId(): Int {
-        return R.layout.activity_login
-    }
-
-    override fun getContentView(layoutResId: Int?): View {
-        binding = ActivityLoginBinding.inflate(layoutInflater)
-        return binding.root
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,58 +88,68 @@ class OnboardingActivity: BaseActivity() {
         lifecycleScope.launchCatching {
             authenticationViewModel.authenticationError
                 .collect {
-                showError(it)
-            }
+                    showError(it)
+                }
         }
 
-        binding.root.setContent {
+        setContent {
             val step by currentStep
             HabiticaTheme {
-                AnimatedContent(step,
+                AnimatedContent(
+                    step,
                     transitionSpec = {
-                        (expandVertically(
-                            initialHeight = { fullHeight -> (fullHeight * 0.3f).roundToInt() }
-                        ) + fadeIn())
+                        fadeIn()
                             .togetherWith(
-                                slideOutVertically(
-                                    targetOffsetY = { fullHeight -> (-fullHeight * 0.1f).roundToInt() }
-                                )
+                                fadeOut(),
                             )
-            },) {
+                    },
+                ) {
                     when (it) {
-                        OnboardingSteps.INTRO -> IntroScreen {
-                            currentStep.value = OnboardingSteps.LOGIN
+                        OnboardingSteps.INTRO -> {
+                            IntroScreen {
+                                currentStep.value = OnboardingSteps.LOGIN
+                            }
                         }
 
-                        OnboardingSteps.LOGIN -> LoginScreen(authenticationViewModel, configManager.useNewAuthFlow(),{ newUser ->
-                            // We don't want them to resume onboarding if they are in the username step
-                            preferences.edit {
-                                putInt("last_onboarding_step", -1)
-                            }
-                            if (newUser) {
-                                lifecycleScope.launchCatching {
-                                    authenticationViewModel.prefillUsername()
-                                    currentStep.value = OnboardingSteps.USERNAME
+                        OnboardingSteps.LOGIN -> {
+                            LoginScreen(authenticationViewModel, { newUser ->
+                                // We don't want them to resume onboarding if they are in the username step
+                                preferences.edit {
+                                    putInt("last_onboarding_step", -1)
                                 }
-                            } else {
-                                startMainActivity()
-                            }
-                        }, {
-                            onForgotPasswordClicked()
-                        })
-                        OnboardingSteps.USERNAME -> UsernameSelectionScreen(authenticationViewModel,
-                            {
-                                currentStep.value = OnboardingSteps.LOGIN
+                                if (newUser) {
+                                    lifecycleScope.launchCatching {
+                                        authenticationViewModel.prefillUsername()
+                                        currentStep.value = OnboardingSteps.USERNAME
+                                    }
+                                } else {
+                                    startMainActivity()
+                                }
                             }, {
-                                currentStep.value = OnboardingSteps.SETUP
-                            }
-                        )
-                        OnboardingSteps.SETUP -> SetupScreen(authenticationViewModel, customizationRepository = customizationRepository) {
+                                onForgotPasswordClicked()
+                            })
+                        }
+
+                        OnboardingSteps.USERNAME -> {
+                            UsernameSelectionScreen(
+                                authenticationViewModel,
+                                {
+                                    currentStep.value = OnboardingSteps.LOGIN
+                                },
+                                {
+                                    currentStep.value = OnboardingSteps.SETUP
+                                },
+                            )
+                        }
+
+                        OnboardingSteps.SETUP -> {
+                            SetupScreen(authenticationViewModel, customizationRepository = customizationRepository) {
                                 preferences.edit {
                                     putInt("last_onboarding_step", -1)
                                 }
                                 startMainActivity()
                             }
+                        }
                     }
                 }
             }
@@ -156,14 +157,21 @@ class OnboardingActivity: BaseActivity() {
 
         onBackPressedDispatcher.addCallback(this) {
             when (currentStep.value) {
-                OnboardingSteps.INTRO -> finish()
+                OnboardingSteps.INTRO -> {
+                    finish()
+                }
+
                 OnboardingSteps.LOGIN -> {
                     currentStep.value = OnboardingSteps.INTRO
                 }
+
                 OnboardingSteps.USERNAME -> {
                     currentStep.value = OnboardingSteps.LOGIN
                 }
-                OnboardingSteps.SETUP -> finish()
+
+                OnboardingSteps.SETUP -> {
+                    finish()
+                }
             }
         }
     }
@@ -284,7 +292,6 @@ fun AuthenticationErrors.translatedMessage(context: Context): String {
         AuthenticationErrors.INVALID_CREDENTIAL_TYPE -> context.getString(R.string.auth_invalid_credential_type)
         AuthenticationErrors.UNKNOWN_CREDENTIAL_TYPE -> context.getString(R.string.auth_unknown_credential_type)
         AuthenticationErrors.MISSING_TOKEN -> context.getString(R.string.auth_missing_token)
-
         AuthenticationErrors.INVALID_EMAIL -> context.getString(R.string.login_validation_error_invalidemail)
         AuthenticationErrors.MISSING_FIELDS -> context.getString(R.string.login_validation_error_fieldsmissing)
         AuthenticationErrors.PASSWORD_MISMATCH -> context.getString(R.string.password_not_matching)
